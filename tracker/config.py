@@ -41,10 +41,16 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+def _secret(name: str) -> str:
+    """Keep only printable ASCII; stray BOMs or newlines from copy/paste are dropped."""
+    raw = os.environ.get(name, "")
+    return "".join(ch for ch in raw if 33 <= ord(ch) <= 126)
+
+
 @dataclass(frozen=True)
 class Config:
-    telegram_token: str = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-    telegram_chat_id: str = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    telegram_token: str = _secret("TELEGRAM_BOT_TOKEN")
+    telegram_chat_id: str = _secret("TELEGRAM_CHAT_ID")
 
     term_name: str = os.environ.get("TERM_NAME", "Spring 2027")
     class_number: str = os.environ.get("CLASS_NUMBER", "18807")

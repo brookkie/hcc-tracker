@@ -84,6 +84,19 @@ You don't have to leave anything running on your PC. The cloud does that (next s
 tighter timing (seats can go fast), set up **Option B** as well. Running both is fine,
 but you'll get two alerts.
 
+### What's actually running (set up Dec 2, 2026)
+- **Trigger:** a free Cloudflare Worker (`scheduler/`) with a `*/5 * * * *` Cron Trigger calls GitHub's
+  `workflow_dispatch` API every 5 minutes. GitHub's own `schedule:` is kept only as a backup, because it
+  started **zero** runs during the first hour of testing.
+- **Worker secrets (encrypted in Cloudflare):** `GH_DISPATCH_TOKEN` (a fine-grained token for **only** `hcc-tracker`,
+  **Actions: Read and write**, expires after 180 days) plus the Telegram token and chat ID, used only to warn you if triggering fails.
+- **Duplicate guard:** a run that starts within 150 s of the previous check skips without contacting HCC.
+- **When the GitHub token expires:** you'll get a ⚠️ "Scheduler could not start" message. Regenerate the token,
+  paste it into `.env` after `GH_DISPATCH_TOKEN=`, then from the project folder run:
+  `python tools/worker_secrets_to_json.py s.json; cd scheduler; npx wrangler secret bulk ../s.json; cd ..; del s.json`
+- **To stop everything:** Cloudflare dashboard → Workers → hcc-tracker-scheduler → delete (or Settings → Triggers → remove the cron),
+  and GitHub → Actions → HCC class tracker → ⋯ → Disable workflow.
+
 ### Option A: GitHub Actions (no credit card), **the one in use**
 
 **Costs:** standard runners are free for **public** repos. A private repo would use up GitHub Free's

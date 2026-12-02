@@ -20,7 +20,7 @@ import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from . import notifier
+from . import notifier, reporter
 from . import state as state_mod
 from .config import CONFIG, START_URL
 from .scraper import ClassStatus, RateLimitedError, ScrapeError, check_class
@@ -118,6 +118,7 @@ def run_check(st: state_mod.State) -> bool:
     """One full cycle: check site, send any needed alerts, save state."""
     ok = True
     st.last_attempt_ts = time.time()
+    cs, err = None, None
     try:
         cs = check_class()
         log.info("Class %s -> %s (%s)", cs.class_number, cs.summary(), cs.instructor)
@@ -133,6 +134,7 @@ def run_check(st: state_mod.State) -> bool:
             )
     except Exception as e:  # ScrapeError and anything unexpected
         ok = False
+        err = e
         _handle_failure(st, e)
         if isinstance(e, RateLimitedError):
             st.extra["rate_limited_until"] = time.time() + 30 * 60
@@ -140,6 +142,13 @@ def run_check(st: state_mod.State) -> bool:
     _maybe_heartbeat(st)
     state_mod.save(st)
     (CONFIG.data_dir / "alive").write_text(str(time.time()))  # for Docker healthcheck
+    # Last step, after alerts and state are safe: tell the Worker (for /status etc.).
+    try:
+        reporter.send_report(
+            reporter.build_payload(ok, cs, err, st.last_attempt_ts, st.consecutive_failures)
+        )
+    except Exception:
+        log.warning("status report skipped", exc_info=True)
     return ok
 
 

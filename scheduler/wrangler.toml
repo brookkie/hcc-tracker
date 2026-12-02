@@ -1,18 +1,27 @@
 name = "hcc-tracker-scheduler"
 main = "worker.js"
 compatibility_date = "2026-11-01"
-# No public URL at all: the Worker only runs on its schedule.
-workers_dev = false
+# Public URL is needed so Telegram can deliver /status etc. and the tracker can POST /report.
+# Both endpoints require a secret; everything else returns 404.
+workers_dev = true
 preview_urls = false
 
 [triggers]
 crons = ["*/5 * * * *"]
+
+[[kv_namespaces]]
+binding = "TRACKER_KV"
+id = "8d7fb46ac854492c866d8b7b3894b1a8"
 
 [vars]
 GH_OWNER = "brookkie"
 GH_REPO = "hcc-tracker"
 GH_WORKFLOW = "tracker.yml"
 GH_REF = "main"
+COURSE_LABEL = "ENGR 2301 Engineering Mechanics: Statics"
+CLASS_NUMBER = "18807"
+INSTRUCTOR = "Wei Li"
+TERM_NAME = "Spring 2027"
 
 [observability]
 enabled = true

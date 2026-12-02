@@ -95,5 +95,32 @@ class DuplicateGuardTest(unittest.TestCase):
             cc.assert_called_once()
 
 
+class ReporterTest(unittest.TestCase):
+    def test_payload_success_and_failure(self):
+        from tracker import reporter
+        p = reporter.build_payload(True, OPEN, None, 123.0, 0)
+        self.assertTrue(p["ok"]); self.assertEqual(p["open_seats"], 2); self.assertTrue(p["available"])
+        self.assertIsNone(p["error"])
+        p = reporter.build_payload(False, None, SiteChangedError("grid missing"), 124.0, 3)
+        self.assertFalse(p["ok"]); self.assertIn("SiteChangedError", p["error"])
+        self.assertNotIn("status", p)
+
+    def test_report_failure_never_breaks_alerts(self):
+        sent = []
+        st = state_mod.State()
+        with mock.patch.object(main.notifier, "send", side_effect=lambda t, **k: sent.append(t) or True), \
+             mock.patch.object(main, "check_class", return_value=OPEN), \
+             mock.patch.object(main.reporter, "send_report", side_effect=RuntimeError("worker down")), \
+             mock.patch.object(main, "CONFIG", replace(main.CONFIG, heartbeat_hour=24)):
+            self.assertTrue(main.run_check(st))
+        self.assertTrue(any("SEAT AVAILABLE" in m for m in sent))
+        self.assertTrue(st.open_alert_sent)
+
+    def test_send_report_without_config_is_noop(self):
+        from tracker import reporter
+        with mock.patch.dict(os.environ, {"REPORT_URL": "", "REPORT_TOKEN": ""}):
+            self.assertFalse(reporter.send_report({"ok": True, "ts": 1.0}))
+
+
 if __name__ == "__main__":
     unittest.main()

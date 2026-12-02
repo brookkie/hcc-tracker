@@ -24,6 +24,9 @@ jobs:
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # After each check, send a status report to the Cloudflare Worker (for /status, /health, /stats).
+      REPORT_URL: ${{ secrets.REPORT_URL }}
+      REPORT_TOKEN: ${{ secrets.REPORT_TOKEN }}
       # Set repo variable STATUS_PING=1 to get a Telegram message on every check (testing only).
       STATUS_PING: ${{ vars.STATUS_PING }}
       DATA_DIR: state

@@ -1,4 +1,4 @@
-"""Writes the 3 Worker secrets from .env to a JSON file for `wrangler secret bulk`.
+"""Writes the Worker secrets from .env to a JSON file for `wrangler secret bulk`.
 Prints nothing secret. Usage: python tools/worker_secrets_to_json.py OUTPUT.json
 """
 import json
@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 ENV = Path(__file__).resolve().parent.parent / ".env"
-WANT = {"GH_DISPATCH_TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"}
+WANT = {"GH_DISPATCH_TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "REPORT_TOKEN", "TG_WEBHOOK_SECRET"}
 
 vals = {}
 for line in ENV.read_text(encoding="utf-8").splitlines():

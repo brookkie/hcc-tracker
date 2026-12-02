@@ -1,17 +1,18 @@
-# Runs one check of HCC class 18807 about every 5 minutes on GitHub's servers.
+# Runs one check of HCC class 18807.
+# Main trigger: a Cloudflare Worker (scheduler/) calls workflow_dispatch every 5 minutes.
+# Backup trigger: GitHub's own schedule (unreliable on its own; may be late or skipped).
+# Duplicate guard: if a check started < 150 s ago, this run skips without touching HCC.
 # Secrets come from: repo Settings -> Secrets and variables -> Actions.
 name: HCC class tracker
 
 on:
+  workflow_dispatch: {}
   schedule:
-    # Every 5 min, offset from :00 because GitHub is busiest at the top of the hour.
-    # GitHub may still run these late during busy periods.
     - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
-  workflow_dispatch: {}       # "Run workflow" button for manual tests
 
 concurrency:
   group: hcc-tracker
-  cancel-in-progress: false
+  cancel-in-progress: false   # runs queue one at a time; never two checks at once
 
 permissions:
   contents: read
@@ -30,23 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-
-      - name: Cache Chromium
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: chromium-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
-
-      - name: Install
-        run: |
-          pip install -r requirements.txt
-          playwright install --with-deps --only-shell chromium
-
-      # Remembers alerts already sent between runs (prevents duplicates).
+      # Remembers alerts already sent between runs (prevents duplicate alerts).
       - name: Restore tracker memory
         uses: actions/cache/restore@v4
         with:
@@ -54,12 +39,48 @@ jobs:
           key: tracker-state-${{ github.run_id }}
           restore-keys: tracker-state-
 
+      - name: Skip if a check just ran
+        id: guard
+        run: |
+          python3 - <<'EOF'
+          import json, os, time
+          try:
+              last = json.load(open("state/state.json")).get("last_attempt_ts") or 0
+          except Exception:
+              last = 0
+          gap = time.time() - last
+          skip = gap < 150
+          print(f"Last check {gap:.0f}s ago -> {'SKIP' if skip else 'run'}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"skip={'true' if skip else 'false'}\n")
+          EOF
+
+      - uses: actions/setup-python@v5
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Cache Chromium
+        if: steps.guard.outputs.skip != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+
+      - name: Install
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          pip install -r requirements.txt
+          playwright install --with-deps --only-shell chromium
+
       - name: Check class
+        if: steps.guard.outputs.skip != 'true'
         run: python -m tracker --once
         continue-on-error: true   # failures are reported via Telegram; still save memory
 
       - name: Save tracker memory
-        if: always()
+        if: always() && steps.guard.outputs.skip != 'true'
         uses: actions/cache/save@v4
         with:
           path: state

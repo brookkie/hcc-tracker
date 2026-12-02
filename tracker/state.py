@@ -19,6 +19,7 @@ class State:
     last_status: Optional[str] = None
     last_seats_text: Optional[str] = None
     last_success_ts: Optional[float] = None
+    last_attempt_ts: Optional[float] = None   # when the last check started (duplicate guard)
     consecutive_failures: int = 0
     error_alert_sent: bool = False       # already told you monitoring is broken?
     last_heartbeat_date: Optional[str] = None  # "YYYY-MM-DD" local

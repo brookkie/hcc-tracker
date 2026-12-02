@@ -1,0 +1,16 @@
+name = "hcc-tracker-scheduler"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+GH_OWNER = "brookkie"
+GH_REPO = "hcc-tracker"
+GH_WORKFLOW = "tracker.yml"
+GH_REF = "main"
+
+[observability]
+enabled = true

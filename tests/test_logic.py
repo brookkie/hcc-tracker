@@ -77,5 +77,23 @@ class LogicTest(unittest.TestCase):
         self.assertEqual(sum("Daily check-in" in m for m in self.sent), 1)
 
 
+class DuplicateGuardTest(unittest.TestCase):
+    def test_once_skips_when_checked_recently(self):
+        st = state_mod.State(last_attempt_ts=time.time() - 30)
+        with mock.patch.object(main.state_mod, "load", return_value=st), \
+             mock.patch.object(main, "check_class") as cc:
+            self.assertEqual(main.main(["--once"]), 0)
+            cc.assert_not_called()
+
+    def test_once_runs_when_last_check_old(self):
+        st = state_mod.State(last_attempt_ts=time.time() - 300, last_heartbeat_date="x")
+        with mock.patch.object(main.state_mod, "load", return_value=st), \
+             mock.patch.object(main, "check_class", return_value=CLOSED) as cc, \
+             mock.patch.object(main.notifier, "send", return_value=True), \
+             mock.patch.object(main, "CONFIG", replace(main.CONFIG, heartbeat_hour=24)):
+            main.main(["--once"])
+            cc.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

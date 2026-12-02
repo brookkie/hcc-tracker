@@ -2,6 +2,9 @@
 .env.*
 !.env.example
 .claude/
+node_modules/
+.wrangler/
+.dev.vars
 state/
 data/
 __pycache__/

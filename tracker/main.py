@@ -117,6 +117,7 @@ def _maybe_heartbeat(st: state_mod.State) -> None:
 def run_check(st: state_mod.State) -> bool:
     """One full cycle: check site, send any needed alerts, save state."""
     ok = True
+    st.last_attempt_ts = time.time()
     try:
         cs = check_class()
         log.info("Class %s -> %s (%s)", cs.class_number, cs.summary(), cs.instructor)
@@ -219,6 +220,12 @@ def main(argv: list[str] | None = None) -> int:
     st = state_mod.load()
 
     if args.once:
+        # Several triggers (GitHub schedule + external scheduler) may fire close together.
+        # Never hit HCC more than once per ~5 minutes: skip if a check started recently.
+        min_gap = 150  # seconds; catches two triggers firing at nearly the same time
+        if st.last_attempt_ts and time.time() - st.last_attempt_ts < min_gap:
+            log.info("Skipping: last check was %.0f s ago (< %d s)", time.time() - st.last_attempt_ts, min_gap)
+            return 0
         return 0 if run_check(st) else 1
 
     signal.signal(signal.SIGTERM, _on_signal)

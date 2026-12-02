@@ -1,7 +1,9 @@
 name = "hcc-tracker-scheduler"
 main = "worker.js"
 compatibility_date = "2026-11-01"
-workers_dev = true
+# No public URL at all: the Worker only runs on its schedule.
+workers_dev = false
+preview_urls = false
 
 [triggers]
 crons = ["*/5 * * * *"]

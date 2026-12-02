@@ -16,6 +16,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read   # lets the duplicate guard read this run's trigger time
 
 jobs:
   check:
@@ -42,18 +43,31 @@ jobs:
           key: tracker-state-${{ github.run_id }}
           restore-keys: tracker-state-
 
-      - name: Skip if a check just ran
+      # Skip ONLY true duplicates: another check already started after this run was triggered
+      # (e.g. two triggers fired at once). A late previous run never causes a skip.
+      - name: Skip if this trigger is a duplicate
         id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'EOF'
-          import json, os, time
+          import json, os, time, urllib.request
+          from datetime import datetime
           try:
               last = json.load(open("state/state.json")).get("last_attempt_ts") or 0
           except Exception:
               last = 0
-          gap = time.time() - last
-          skip = gap < 150
-          print(f"Last check {gap:.0f}s ago -> {'SKIP' if skip else 'run'}")
+          try:
+              req = urllib.request.Request(
+                  f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
+                  headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github+json"})
+              created = json.load(urllib.request.urlopen(req, timeout=15))["created_at"]
+              triggered = datetime.fromisoformat(created.replace("Z", "+00:00")).timestamp()
+          except Exception as e:
+              print("could not read trigger time:", type(e).__name__)
+              triggered = time.time()
+          skip = last > triggered - 60
+          print(f"Triggered {time.time()-triggered:.0f}s ago; last check started {time.time()-last:.0f}s ago -> {'SKIP (duplicate)' if skip else 'run'}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"skip={'true' if skip else 'false'}\n")
           EOF

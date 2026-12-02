@@ -231,7 +231,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.once:
         # Several triggers (GitHub schedule + external scheduler) may fire close together.
         # Never hit HCC more than once per ~5 minutes: skip if a check started recently.
-        min_gap = 150  # seconds; catches two triggers firing at nearly the same time
+        # Safety net only (the workflow has the precise duplicate guard): skip if a check
+        # started under a minute ago, which can only happen with simultaneous triggers.
+        min_gap = 60
         if st.last_attempt_ts and time.time() - st.last_attempt_ts < min_gap:
             log.info("Skipping: last check was %.0f s ago (< %d s)", time.time() - st.last_attempt_ts, min_gap)
             return 0

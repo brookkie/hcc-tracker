@@ -94,6 +94,14 @@ but you'll get two alerts.
 - **When the GitHub token expires:** you'll get a ⚠️ "Scheduler could not start" message. Regenerate the token,
   paste it into `.env` after `GH_DISPATCH_TOKEN=`, then from the project folder run:
   `python tools/worker_secrets_to_json.py s.json; cd scheduler; npx wrangler secret bulk ../s.json; cd ..; del s.json`
+- **Telegram commands (answer only your chat ID):** `/status` (seat availability, last successful check and how long ago),
+  `/health` (✅ or ⚠️, failures in a row, scheduler status), `/stats` (totals, success rate, today, last 5 errors).
+  How it works: after each check the tracker POSTs a small report to the Worker's `/report` (protected by
+  `REPORT_TOKEN`), and the Worker stores the totals in Cloudflare KV. Telegram delivers your commands to `/telegram`, which is
+  checked with `TG_WEBHOOK_SECRET` and your chat ID. Messages from anyone else are ignored.
+  If you ever change the bot token: `python tools/setup_telegram_commands.py https://<worker>.workers.dev`.
+  (While the webhook is on, `tools/find_chat_id.py` can't read messages. Telegram allows only one of the two.)
+- **Free-plan budget:** roughly 290 KV writes a day (limit 1,000) and about 290 Worker requests a day (limit 100,000).
 - **To stop everything:** Cloudflare dashboard → Workers → hcc-tracker-scheduler → delete (or Settings → Triggers → remove the cron),
   and GitHub → Actions → HCC class tracker → ⋯ → Disable workflow.
 

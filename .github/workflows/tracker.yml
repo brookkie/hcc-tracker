@@ -1,0 +1,74 @@
+# Runs one check of HCC class 18807 about every 5 minutes on GitHub's servers.
+# Secrets come from: repo Settings -> Secrets and variables -> Actions.
+name: HCC class tracker
+
+on:
+  schedule:
+    # Every 5 min, offset from :00 because GitHub is busiest at the top of the hour.
+    # GitHub may still run these late during busy periods.
+    - cron: "2-59/5 * * * *"
+  workflow_dispatch: {}       # "Run workflow" button for manual tests
+
+concurrency:
+  group: hcc-tracker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # Set repo variable STATUS_PING=1 to get a Telegram message on every check (testing only).
+      STATUS_PING: ${{ vars.STATUS_PING }}
+      DATA_DIR: state
+      TIMEZONE: America/Chicago
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Cache Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+
+      - name: Install
+        run: |
+          pip install -r requirements.txt
+          playwright install --with-deps --only-shell chromium
+
+      # Remembers alerts already sent between runs (prevents duplicates).
+      - name: Restore tracker memory
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: tracker-state-${{ github.run_id }}
+          restore-keys: tracker-state-
+
+      - name: Check class
+        run: python -m tracker --once
+        continue-on-error: true   # failures are reported via Telegram; still save memory
+
+      - name: Save tracker memory
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: tracker-state-${{ github.run_id }}
+
+      - name: Upload debug screenshots (only when something broke)
+        if: always() && hashFiles('state/debug/*') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-${{ github.run_id }}
+          path: state/debug
+          retention-days: 5

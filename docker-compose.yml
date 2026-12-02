@@ -1,0 +1,20 @@
+services:
+  tracker:
+    build: .
+    container_name: hcc-class-tracker
+    # Restart automatically after a crash or a server reboot.
+    restart: unless-stopped
+    # Your secrets live in .env on the server (never in the image).
+    env_file: .env
+    volumes:
+      - tracker-data:/app/data   # remembers alerts already sent
+    shm_size: "256m"             # Chromium needs shared memory
+    mem_limit: 800m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  tracker-data:

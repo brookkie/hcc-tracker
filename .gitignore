@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+.claude/
+state/
+data/
+__pycache__/
+*.pyc
+.venv/
